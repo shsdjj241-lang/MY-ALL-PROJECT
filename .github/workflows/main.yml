@@ -1,0 +1,42 @@
+name: Windows RDP with Pinggy
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 360
+
+    steps:
+    - name: Enable RDP & Set Strong Credentials
+      run: |
+        Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0
+        Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+        Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -Name "UserAuthentication" -Value 1
+        
+        # Username = RDP / Password = StrongPassword@123
+        net user RDP "StrongPassword@123" /add
+        net localgroup administrators RDP /add
+
+    - name: Start Pinggy Tunnel
+      run: |
+        $sshProcess = Start-Process -FilePath "ssh" -ArgumentList "-p 443 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ServerAliveInterval=30 -R0:localhost:3389 tcp@free.pinggy.io" -PassThru -NoNewWindow
+        Start-Sleep -Seconds 10
+
+    - name: Connection Information
+      run: |
+        Write-Host "=========================================="
+        Write-Host "Username: RDP"
+        Write-Host "Password: StrongPassword@123"
+        Write-Host "RDP Address: Pinggy Logs me generated TCP Link dekhein"
+        Write-Host "=========================================="
+
+    - name: Keep Alive Loop
+      run: |
+        $i = 1
+        while ($i -le 360) {
+            Write-Host "Keep alive step: $i"
+            Start-Sleep -Seconds 60
+            $i++
+        }
